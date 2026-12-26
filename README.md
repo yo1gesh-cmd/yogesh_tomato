@@ -1,0 +1,110 @@
+# Tomato
+
+The backend of a food delivery app. When food is ready, Tomato asks the nearest free rider. It never gives one order to two riders, and it never gives a rider more than they can carry. Customers watch the rider move, with an ETA.
+
+**Built with:** Node.js, Express, MongoDB (Mongoose), JWT and the Groq API.
+
+- API docs: open `/docs`
+- How it works, and why: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
+
+## Run it
+
+You need Docker.
+
+```bash
+docker compose up --build
+```
+
+Then open http://localhost:3000/docs.
+
+To run it without Docker for the app, you need Node.js 22 and a MongoDB **replica set** (transactions need one):
+
+```bash
+docker compose up -d mongo
+cp .env.example .env      # then set JWT_SECRET
+npm install
+npm run dev
+```
+
+If you start only `mongo` this way, the address in `.env.example` works as it is.
+
+## Test it
+
+```bash
+npm test                                         # needs MongoDB on port 27017
+npm run simulate                                 # 200 orders, 100 moving riders
+npm run simulate -- --orders=300 --seconds=120   # the load test from the brief
+npm run simulate -- --url=https://your-app.example.com
+```
+
+The simulator needs a running server with `EVAL_HOOKS=true`. While it runs, it places every order twice, taps "accept" twice, and lets other riders try to steal offers. It ends with `PASS` or `FAIL`.
+
+## Main addresses
+
+| What | Address | Who |
+|---|---|---|
+| Place an order | `POST /api/orders` with an `Idempotency-Key` header | customer |
+| See an order | `GET /api/orders/:id` | people in the order |
+| Move an order | `POST /api/orders/:id/status` with `{"status": "READY"}` | restaurant, rider, customer, admin |
+| Watch it live | `GET /api/orders/:id/track` (SSE) | people in the order |
+| Send my location | `POST /api/riders/:id/location` with `{"lat", "lng"}` | rider |
+| My offers | `GET /api/riders/:id/offers` | rider |
+| Accept an offer | `POST /api/riders/:id/offers/:offerId/accept` | rider |
+| Payment event | `POST /api/payments/webhook` | payment company |
+| Ask for help | `POST /api/support/ask` with `{"question"}` | everyone |
+| Late orders by reason | `GET /api/ops/delays` | admin |
+| Surge level | `GET /api/ops/surge?lat=..&lng=..` | admin |
+| Make test users | `POST /api/eval/actors` | open, only when `EVAL_HOOKS=true` |
+
+Every error looks the same:
+
+```json
+{ "error": { "code": "ILLEGAL_TRANSITION", "message": "An order cannot go from PLACED to READY" } }
+```
+
+## Order steps
+
+```
+PLACED -> ACCEPTED -> READY -> PICKED_UP -> DELIVERED
+```
+
+- A restaurant can accept only after the payment has arrived.
+- The customer or the restaurant can cancel while the order is `PLACED` or `ACCEPTED`.
+- When it is `READY`, only an admin can cancel. After pick up, nobody can.
+- If a paid order is cancelled, `payment_status` becomes `REFUND_DUE`.
+
+## Live tracking (SSE)
+
+```bash
+curl -N -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/orders/$ID/track
+```
+
+```
+event: location
+data: {"type":"location","order_id":"...","status":"PICKED_UP","rider":{"id":"...","online":true,"location":{"lat":28.61,"lng":77.2}},"location":{"lat":28.61,"lng":77.2},"eta_minutes":7,"eta_seconds":398}
+```
+
+Events: `snapshot` (first), `status`, `rider_assigned`, `location`, `eta` (every 15 seconds when it is quiet) and `end` (last). In a browser, use `new EventSource(url + '?token=' + token)`, and close it when `end` arrives.
+
+## Settings
+
+All settings are in [.env.example](.env.example). A live server needs at least `MONGO_URL`, `JWT_SECRET`, `PAYMENT_WEBHOOK_SECRET` and `NODE_ENV=production`. Set `TRUST_PROXY=1` when the host puts a proxy in front, as most do.
+
+`EVAL_HOOKS=true` lets anyone make test users. Turn it on for testing and off for real use.
+
+## Folders
+
+```
+src/
+  auth/         register, login
+  orders/       orders and the status rules (orderRules.js)
+  payments/     webhook and signature check
+  riders/       locations (locationStore.js) and rider addresses
+  dispatch/     queue, worker, offers, choosing a rider, surge
+  tracking/     live stream and ETA
+  support/      AI support
+  ops/          delay reasons and reports
+  eval/         test hook
+scripts/        simulator
+tests/          each test file starts a real server with its own database
+```

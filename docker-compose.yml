@@ -1,0 +1,34 @@
+# Runs everything on your computer: docker compose up --build
+services:
+  mongo:
+    image: mongo:8
+    # Transactions need a replica set. One member is enough.
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports: ["127.0.0.1:27017:27017"]
+    volumes: ["mongo-data:/data/db"]
+    healthcheck:
+      # Starts the replica set the first time, then waits until it can take writes.
+      test: >
+        mongosh --quiet --eval
+        "try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }) };
+        quit(db.hello().isWritablePrimary ? 0 : 1)"
+      interval: 3s
+      retries: 20
+
+  api:
+    build: .
+    depends_on:
+      mongo: { condition: service_healthy }
+    ports: ["3000:3000"]
+    environment:
+      MONGO_URL: mongodb://mongo:27017/tomato?replicaSet=rs0
+      JWT_SECRET: only-for-your-own-computer
+      PAYMENT_WEBHOOK_SECRET: whsec_aiopen_r2_test
+      ADMIN_EMAIL: admin@tomato.test
+      ADMIN_PASSWORD: admin-pass-1
+      EVAL_HOOKS: "true"
+      MOCK_PAYMENTS: "true"
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+
+volumes:
+  mongo-data:
