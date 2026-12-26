@@ -41,7 +41,7 @@ They get `409 OFFER_EXPIRED`, and nothing changes.
 
 The accept looks for an offer that is still `PENDING` **and** has `expires_at` in the future. So it fails from the first moment after 30 seconds, even if the cleanup has not run yet.
 
-The cleanup runs twice a second. It marks the offer `EXPIRED`, gives the seat back, and puts the order in the queue again. The worker then asks the next nearest rider. If an accept and the cleanup happen together, both want to change the same offer from `PENDING`, and only one can.
+The cleanup runs once a second. It marks the offer `EXPIRED`, gives the seat back, and puts the order in the queue again. The worker then asks the next nearest rider. If an accept and the cleanup happen together, both want to change the same offer from `PENDING`, and only one can.
 
 When everyone near has been asked, a new round starts and they can be asked again.
 
@@ -50,15 +50,23 @@ When everyone near has been asked, a new round starts and they can be asked agai
 At 10,000 riders and one ping every 5 seconds, we get 2,000 pings a second. We do four things:
 
 1. A ping only goes into memory. The request does no database work.
-2. Every 250 ms, all new pings are written with **one** bulk write. That is about 4 database calls a second for each copy of the app.
+2. Once a second, all new pings are written with **one** bulk write. The dispatch search also saves waiting pings first, so it always sees the newest ones.
 3. There is one small document per rider, and it is overwritten. The collection does not grow.
 4. Locations have their own collection, so pings never get in the way of orders or seats.
 
-If the app crashes, we can lose a quarter of a second of pings. The next ping comes within 5 seconds, so that is fine.
+If the app crashes, we can lose about a second of pings. The next ping comes within 5 seconds, so that is fine.
 
 "Nearest rider" uses MongoDB's `2dsphere` map index. Offline riders need no cleanup job: the search only takes riders whose last ping is less than 60 seconds old.
 
 Next step if the city grows a lot: move locations to Redis GEO. Only `src/riders/locationStore.js` would change.
+
+## How do we keep database calls low?
+
+A small database plan allows few calls a second, so we avoid calls we do not need:
+
+- Riders ask for offers all the time. We collect everyone who asked within a quarter of a second and read all their offers with one query.
+- All open tracking streams share one loop, so 1,000 watchers cost the same few queries as one.
+- A rider's newest ping is kept in memory for 6 seconds, so an ETA often needs no extra read.
 
 ## The queue
 

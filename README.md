@@ -92,6 +92,15 @@ All settings are in [.env.example](.env.example). A live server needs at least `
 
 `EVAL_HOOKS=true` lets anyone make test users. Turn it on for testing and off for real use.
 
+## Put it online (Render and MongoDB Atlas)
+
+1. In [MongoDB Atlas](https://cloud.mongodb.com), make a free cluster and a database user. Under **Network Access**, allow `0.0.0.0/0`, because a free Render app has no fixed address of its own. Use a long random password.
+2. Copy the connection string (`mongodb+srv://...`). Put in the password, and add `tomato` before the `?` as the database name.
+3. In [Render](https://dashboard.render.com), choose **New > Blueprint** and pick this repository. Render reads `render.yaml` and asks for `MONGO_URL`, `ADMIN_EMAIL` and `GROQ_API_KEY`.
+4. Open `https://<your app>.onrender.com/health`. It should say `{"ok":true}`.
+
+Two limits of the free plans: Render puts the app to sleep after 15 quiet minutes, and it needs about a minute to wake up, so open `/health` before a demo or a test. Atlas slows down above 100 database operations a second.
+
 ## Folders
 
 ```

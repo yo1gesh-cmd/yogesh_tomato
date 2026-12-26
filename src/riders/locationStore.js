@@ -1,7 +1,7 @@
 // Everything about rider locations goes through this file.
 // To move to another store (for example Redis GEO), only this file has to change.
 //
-// A ping is first kept in memory. Every 250 ms all waiting pings are written with ONE
+// A ping is first kept in memory. Once a second all waiting pings are written with ONE
 // bulk write. If a rider pings twice in that time, only the newest is written.
 import mongoose from 'mongoose';
 import { config } from '../config.js';
@@ -10,6 +10,8 @@ import { fromGeo, toGeo } from '../lib/geo.js';
 
 let waiting = new Map(); // rider id -> { point, at }
 let writing = new Map(); // pings being written right now
+const recent = new Map(); // the newest ping of each rider, so we often do not need the database
+const RECENT_MS = 6000; // a little more than the time between two pings
 let timer = null;
 let currentFlush = null;
 
@@ -17,7 +19,9 @@ const oldestOnlinePing = () => new Date(Date.now() - config.riderOfflineMs);
 export const isOnline = (at) => Boolean(at) && at >= oldestOnlinePing();
 
 export function savePing(riderId, point) {
-  waiting.set(String(riderId), { point, at: new Date() });
+  const ping = { point, at: new Date() };
+  waiting.set(String(riderId), ping);
+  recent.set(String(riderId), ping);
 }
 
 async function writeWaiting() {
@@ -50,7 +54,10 @@ export function flush() {
 }
 
 export function startLocationStore() {
-  timer = setInterval(flush, config.locationFlushMs);
+  timer = setInterval(() => {
+    flush();
+    for (const [id, ping] of recent) if (Date.now() - ping.at > RECENT_MS) recent.delete(id);
+  }, config.locationFlushMs);
 }
 
 export async function stopLocationStore() {
@@ -63,11 +70,15 @@ export async function stopLocationStore() {
 export async function getLocations(riderIds) {
   const found = new Map();
   if (!riderIds.length) return found;
-  const docs = await RiderLocation.find({ _id: { $in: riderIds } }).lean();
-  for (const d of docs) found.set(String(d._id), { point: fromGeo(d.location), at: d.last_ping_at });
+  const unknown = [];
   for (const id of riderIds.map(String)) {
-    const newer = waiting.get(id) || writing.get(id);
-    if (newer) found.set(id, newer);
+    const ping = recent.get(id);
+    if (ping && Date.now() - ping.at < RECENT_MS) found.set(id, ping);
+    else unknown.push(id);
+  }
+  if (unknown.length) {
+    const docs = await RiderLocation.find({ _id: { $in: unknown } }).lean();
+    for (const d of docs) found.set(String(d._id), { point: fromGeo(d.location), at: d.last_ping_at });
   }
   for (const [id, loc] of found) found.set(id, { ...loc, online: isOnline(loc.at) });
   return found;

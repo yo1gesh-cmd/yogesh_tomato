@@ -33,8 +33,6 @@ export async function handleWebhook(rawBody, signatureHeader) {
   const { order_id: orderId, amount } = check(paymentSchema, json).data;
   checkId(orderId, 'Order');
 
-  if (await PaymentEvent.exists({ _id: event.id })) return { received: true, duplicate: true };
-
   try {
     await inTransaction(async (session) => {
       const order = await Order.findById(orderId).session(session).lean();
@@ -59,7 +57,7 @@ export async function handleWebhook(rawBody, signatureHeader) {
       );
     });
   } catch (err) {
-    if (err.code === 11000) return { received: true, duplicate: true }; // the same event, at the same moment
+    if (err.code === 11000) return { received: true, duplicate: true }; // we already have this event
     throw err;
   }
   return { received: true, duplicate: false };

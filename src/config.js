@@ -24,7 +24,7 @@ export const config = {
 
   // Riders
   riderOfflineMs: Number(env.RIDER_OFFLINE_SECONDS || 60) * 1000,
-  locationFlushMs: 250,
+  locationFlushMs: 1000,
 
   // Dispatch
   offerMs: Number(env.OFFER_SECONDS || 30) * 1000,
@@ -35,7 +35,7 @@ export const config = {
   batchDropM: 2000, // two drops this close count as "the same route"
   batchExtraM: 1000, // how much farther than the nearest rider a batch rider may be
   workerConcurrency: 10,
-  workerPollMs: 250,
+  workerPollMs: 1000,
 
   // Travel time guesses
   riderSpeedKmh: 20,

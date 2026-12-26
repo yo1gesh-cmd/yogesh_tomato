@@ -6,7 +6,7 @@ import { expireOldOffers, makeOffer } from './offers.js';
 import { pickRiders } from './pickRiders.js';
 import { finishJob, retryJob, takeJob, waitForWork, wakeWorker } from './queue.js';
 
-const EXPIRE_CHECK_MS = 500;
+const EXPIRE_CHECK_MS = 1000;
 let running = false;
 let loops = [];
 const busy = new Set(); // jobs being worked on now
@@ -47,8 +47,9 @@ async function jobLoop() {
         continue;
       }
       const task = work(job).finally(() => {
+        const wasFull = busy.size >= config.workerConcurrency;
         busy.delete(task);
-        wakeWorker(); // a place is free, look for the next job
+        if (wasFull) wakeWorker(); // a place is free again, so look for the next job
       });
       busy.add(task);
     } catch (err) {

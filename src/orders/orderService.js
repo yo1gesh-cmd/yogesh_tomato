@@ -41,9 +41,6 @@ export async function createOrder(customerId, key, input) {
   const hash = createHash('sha256').update(JSON.stringify(input)).digest('hex');
   const mine = { customer_id: customerId, idempotency_key: key };
 
-  const existing = await Order.findOne(mine).lean();
-  if (existing) return sameRequestOrFail(existing, hash);
-
   const restaurant = await Restaurant.findById(checkId(input.restaurant_id, 'Restaurant')).lean();
   if (!restaurant) throw notFound('Restaurant');
 
@@ -70,7 +67,7 @@ export async function createOrder(customerId, key, input) {
     return { order: (await Order.create(fields)).toObject(), isNew: true };
   } catch (err) {
     if (err.code !== 11000) throw err;
-    // The same request arrived twice at the same moment and the other one won.
+    // The unique index says no: this customer already used this key.
     return sameRequestOrFail(await Order.findOne(mine).lean(), hash);
   }
 }
