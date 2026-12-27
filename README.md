@@ -8,7 +8,7 @@ The backend of a food delivery app. When food is ready, Tomato asks the nearest 
 - Diagram, data model and trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md)
 - How dispatch, late accepts and location writes work: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
 
-**On this page:** [Feature status](#feature-status) · [Test logins](#test-logins) · [Run it](#run-it) · [Test it](#test-it) · [Settings](#settings)
+**On this page:** [Feature status](#feature-status) · [Test logins](#test-logins) · [Run it](#run-it) · [Test it](#test-it) · [Settings](#settings) · [AI usage log](#ai-usage-log)
 
 ## Feature status
 
@@ -169,3 +169,9 @@ scripts/        simulator, demo logins
 deploy/         setup for one live server (HTTPS, app, MongoDB)
 tests/          each test file starts a real server with its own database
 ```
+
+## AI usage log
+
+- Tool: Claude (Claude Code)
+- Used for: writing the code, tests and docs, and help with deployment
+- Checked by: automated tests, and a load test on the live server (300 orders, 0 double assignments)
