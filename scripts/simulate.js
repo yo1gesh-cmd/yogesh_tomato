@@ -100,7 +100,10 @@ async function offerLoop(rider, everyone) {
     const { data } = await call('GET', `/api/riders/${rider.id}/offers`, rider.token);
     for (const { offer_id: offerId, order_id: orderId } of data?.offers ?? []) {
       const order = orders.get(orderId);
-      if (!order) continue;
+      if (!order) { // left over from an earlier run: say no, so it does not keep a seat
+        await call('POST', `/api/riders/${rider.id}/offers/${offerId}/reject`, rider.token);
+        continue;
+      }
       order.offeredAt ??= Date.now();
       if (Math.random() < 0.05) {
         await call('POST', `/api/riders/${rider.id}/offers/${offerId}/reject`, rider.token);

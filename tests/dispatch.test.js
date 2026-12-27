@@ -165,6 +165,22 @@ describe('dispatch', () => {
   });
 });
 
+test('a rider who has just gone silent is asked last', async () => {
+  const { riders: [silent, active], restaurants: [r], customers: [c] } = await app.actors({ lat: 19, lng: 10 }, { riders: 2 });
+  const { body: { location } } = await app.get(`/api/restaurants/${r.id}`);
+  await place(active, north(location, 2000));
+  await app.db.collection('rider_locations').updateOne(
+    { _id: new mongoose.Types.ObjectId(silent.id) },
+    { $set: { last_ping_at: new Date(Date.now() - 20_000), 'location.coordinates': [location.lng, location.lat] } },
+  );
+  const first = await app.readyOrder(c, r);
+  await app.accept(active, await app.waitForOffer(active, first.id)); // farther away, but surely there
+  const second = await app.readyOrder(c, r);
+  await app.accept(active, await app.waitForOffer(active, second.id));
+  const third = await app.readyOrder(c, r); // the active rider is full, so now the silent one is asked
+  await app.waitForOffer(silent, third.id);
+});
+
 test('a silent rider goes offline and gets no offers', async () => {
   const quick = await startApp({ RIDER_OFFLINE_SECONDS: '2' });
   try {

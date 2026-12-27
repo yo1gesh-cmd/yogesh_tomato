@@ -1,0 +1,4 @@
+# Caddy gives the app HTTPS. It gets the certificate and renews it by itself.
+{$DOMAIN} {
+	reverse_proxy api:3000
+}

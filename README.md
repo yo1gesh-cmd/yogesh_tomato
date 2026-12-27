@@ -92,7 +92,11 @@ All settings are in [.env.example](.env.example). A live server needs at least `
 
 `EVAL_HOOKS=true` lets anyone make test users. Turn it on for testing and off for real use.
 
-## Put it online (Render and MongoDB Atlas)
+## Put it online
+
+**AWS EC2 (what we use):** the app, MongoDB and HTTPS on one server. Follow [docs/DEPLOY_AWS.md](docs/DEPLOY_AWS.md).
+
+**Render and MongoDB Atlas (free, but slower):**
 
 1. In [MongoDB Atlas](https://cloud.mongodb.com), make a free cluster and a database user. Under **Network Access**, allow `0.0.0.0/0`, because a free Render app has no fixed address of its own. Use a long random password.
 2. Copy the connection string (`mongodb+srv://...`). Put in the password, and add `tomato` before the `?` as the database name.
@@ -115,5 +119,6 @@ src/
   ops/          delay reasons and reports
   eval/         test hook
 scripts/        simulator
+deploy/         setup for one live server (HTTPS, app, MongoDB)
 tests/          each test file starts a real server with its own database
 ```

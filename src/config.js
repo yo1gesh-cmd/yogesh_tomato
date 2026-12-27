@@ -24,6 +24,7 @@ export const config = {
 
   // Riders
   riderOfflineMs: Number(env.RIDER_OFFLINE_SECONDS || 60) * 1000,
+  riderFreshMs: 15_000, // no ping for this long (3 missed pings): ask this rider last
   locationFlushMs: 1000,
 
   // Dispatch

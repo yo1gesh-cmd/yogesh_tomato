@@ -76,7 +76,7 @@ A worker takes a job by moving its time 15 seconds ahead. If that worker crashes
 
 ## Choosing a rider
 
-1. Find online riders with a free seat within 5 km, nearest first.
+1. Find online riders with a free seat within 5 km, nearest first. Riders heard from in the last 15 seconds come first. A rider who has been silent for 15 to 60 seconds may already be gone, so we ask them only if nobody else is free.
 2. **Batching:** if one of them is already collecting an order from the same place, going to about the same area, that rider goes first. They may be at most 1 km farther away than the nearest rider.
 3. **Surge:** if there are 2 or more waiting orders per free rider, search within 8 km.
 

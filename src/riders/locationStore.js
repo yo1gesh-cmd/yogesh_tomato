@@ -15,8 +15,7 @@ const RECENT_MS = 6000; // a little more than the time between two pings
 let timer = null;
 let currentFlush = null;
 
-const oldestOnlinePing = () => new Date(Date.now() - config.riderOfflineMs);
-export const isOnline = (at) => Boolean(at) && at >= oldestOnlinePing();
+export const isOnline = (at) => Boolean(at) && Date.now() - at <= config.riderOfflineMs;
 
 export function savePing(riderId, point) {
   const ping = { point, at: new Date() };
@@ -86,8 +85,15 @@ export async function getLocations(riderIds) {
 
 // Nearest riders first. Only riders who are online and have a free seat.
 // Riders silent for 60 seconds drop out by themselves, because of the last_ping_at check.
-export async function findNearestFreeRiders({ point, radiusM, skipIds = [], limit }) {
+// A rider who has missed a few pings may already be gone, and an offer to them wastes 30 seconds.
+// So we first look for riders heard from in the last 15 seconds, and only then for the others.
+export async function findNearestFreeRiders(search) {
   await flush(); // so that the search sees the newest pings
+  const fresh = await findRiders(search, Math.min(config.riderFreshMs, config.riderOfflineMs));
+  return fresh.length ? fresh : findRiders(search, config.riderOfflineMs);
+}
+
+async function findRiders({ point, radiusM, skipIds = [], limit }, maxSilenceMs) {
   const rows = await RiderLocation.aggregate([
     {
       $geoNear: {
@@ -96,7 +102,7 @@ export async function findNearestFreeRiders({ point, radiusM, skipIds = [], limi
         distanceField: 'distance_m',
         maxDistance: radiusM,
         spherical: true,
-        query: { last_ping_at: { $gte: oldestOnlinePing() }, _id: { $nin: skipIds } },
+        query: { last_ping_at: { $gte: new Date(Date.now() - maxSilenceMs) }, _id: { $nin: skipIds } },
       },
     },
     {
