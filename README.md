@@ -4,8 +4,55 @@ The backend of a food delivery app. When food is ready, Tomato asks the nearest 
 
 **Built with:** Node.js, Express, MongoDB (Mongoose), JWT and the Groq API.
 
-- API docs: open `/docs`
-- How it works, and why: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
+- **Live app:** https://yogesh-tomato.duckdns.org ([API docs](https://yogesh-tomato.duckdns.org/docs), [health](https://yogesh-tomato.duckdns.org/health))
+- Diagram, data model and trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md)
+- How dispatch, late accepts and location writes work: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
+
+**On this page:** [Feature status](#feature-status) · [Test logins](#test-logins) · [Run it](#run-it) · [Test it](#test-it) · [Settings](#settings)
+
+## Feature status
+
+| | Feature | Status | Where |
+|---|---|---|---|
+| M1 | Login, 4 roles, input checks, one error format | Done | `src/auth`, `src/lib` |
+| M2 | Order steps, cancel rules, idempotent orders | Done | `src/orders` |
+| M3 | Rider locations, offline after 60 seconds | Done | `src/riders/locationStore.js` |
+| M4 | Nearest rider, 30 second offers, safe in parallel | Done | `src/dispatch` |
+| M5 | Live tracking with ETA (SSE) | Done | `src/tracking` |
+| M6 | Signed payment webhook, each event used once | Done | `src/payments` |
+| M7 | AI support with tools, delay reasons for ops | Done | `src/support`, `src/ops` |
+| G1 | Tests for dispatch races | Done | `tests/dispatch.test.js` |
+| G2 | Simulator with 200 orders and 100 moving riders | Done | `scripts/simulate.js` |
+| Bonus | Two orders on one route to one rider | Done | `src/dispatch/pickRiders.js` |
+| Bonus | Surge: a wider search when it is busy | Done | `src/dispatch/surge.js` |
+| Bonus | Rate limiting | Done | `src/lib/rateLimit.js` |
+| Optional | Frontend | Not built | Use `/docs` |
+
+**Load test on the live server:** 300 orders and 100 riders, all delivered in 82.4 seconds, with 0 double assignments.
+
+Known limits: refunds are only marked, no money moves. An order stays with its rider if the rider goes offline after accepting. The ETA does not know about traffic.
+
+## Test logins
+
+**The quick way:** this makes new test users and gives you a ready token for each one.
+
+```bash
+curl -X POST https://yogesh-tomato.duckdns.org/api/eval/actors \
+  -H "Content-Type: application/json" \
+  -d '{"riders": 2, "restaurants": 1, "customers": 1, "near": {"lat": 28.6139, "lng": 77.209}, "rider_capacity": 2}'
+```
+
+**With email and password:** send one of these to `POST /api/auth/login`. The password is `tomato-demo-1` for all three.
+
+| Role | Email |
+|---|---|
+| Customer | `customer@demo.tomato.test` |
+| Restaurant | `restaurant@demo.tomato.test` |
+| Rider | `rider@demo.tomato.test` |
+
+In `/docs`, press **Authorize** and paste the token. A rider must send a location before getting offers. To make these logins on your own server, run `node scripts/demoLogins.js --url=http://localhost:3000`.
+
+There is no public admin login, because an admin can change every order. The admin comes from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`.
 
 ## Run it
 
@@ -118,7 +165,7 @@ src/
   support/      AI support
   ops/          delay reasons and reports
   eval/         test hook
-scripts/        simulator
+scripts/        simulator, demo logins
 deploy/         setup for one live server (HTTPS, app, MongoDB)
 tests/          each test file starts a real server with its own database
 ```
